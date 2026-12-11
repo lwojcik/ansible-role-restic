@@ -1,0 +1,132 @@
+---
+- name: Back up with restic
+  when: restic_enabled | bool
+  block:
+    - name: Gather the facts needed to check the system
+      ansible.builtin.setup:
+        gather_subset: [min]
+      when: ansible_facts.os_family is not defined
+
+    - name: Check that this is a Debian system
+      ansible.builtin.assert:
+        that: ansible_facts.os_family == 'Debian'
+        fail_msg: This role supports Debian only.
+        quiet: true
+
+    - name: Check the settings
+      ansible.builtin.include_tasks: check.yml
+
+    - name: Install restic
+      ansible.builtin.apt:
+        name: restic
+        state: present
+
+    - name: Save the repository settings
+      ansible.builtin.copy:
+        dest: /etc/restic.env
+        content: |
+          # Managed by Ansible. The repository password and keys: root only.
+          {% for key, value in ({'RESTIC_REPOSITORY': restic_repository, 'RESTIC_PASSWORD': restic_password} | combine(restic_env)).items() | sort %}
+          {{ key }}='{{ value }}'
+          {% endfor %}
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      register: restic_env_written
+
+    - name: Save what is left out of the backup
+      ansible.builtin.copy:
+        dest: /etc/restic.exclude
+        content: "{{ restic_exclude | join('\n') }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+      when: restic_exclude | length > 0
+
+    - name: Remove the list of what is left out
+      ansible.builtin.file:
+        path: /etc/restic.exclude
+        state: absent
+      when: restic_exclude | length == 0
+
+    - name: Install the backup script
+      ansible.builtin.template:
+        src: restic-backup.j2
+        dest: /usr/local/sbin/restic-backup
+        owner: root
+        group: root
+        mode: "0700"
+      register: restic_script
+
+    # restic exits with 10 when the repository does not exist yet and 12 on a wrong password. It
+    # retries failing connections for minutes, so the check is cut off after 90 seconds.
+    - name: Check the repository
+      ansible.builtin.command:
+        argv: [timeout, "90", restic, cat, config]
+      environment: "{{ {'RESTIC_REPOSITORY': restic_repository, 'RESTIC_PASSWORD': restic_password} | combine(restic_env) }}"
+      no_log: true
+      register: restic_repo_check
+      failed_when: false
+      changed_when: false
+
+    - name: Explain a failed repository check
+      ansible.builtin.fail:
+        msg: >-
+          {{ 'Timed out after 90 seconds: the server could not reach the repository. Check its address
+          and that the server can make outgoing connections.'
+          if restic_repo_check.rc == 124
+          else 'The password does not match the existing repository.'
+          if restic_repo_check.rc == 12
+          else 'There is no repository yet and restic_init is false.'
+          if restic_repo_check.rc == 10 and not restic_init | bool
+          else 'restic could not open the repository (exit code ' ~ restic_repo_check.rc
+          ~ '). Restic said: ' ~ (restic_repo_check.stderr | default('') | trim | truncate(600))
+          ~ ' | The usual causes are wrong keys in restic_env, a wrong address, or a firewall.
+          To test on the server: sudo sh -c ". /etc/restic.env; export RESTIC_REPOSITORY
+          RESTIC_PASSWORD; restic cat config"' }}
+      when: restic_repo_check.rc != 0 and (restic_repo_check.rc != 10 or not restic_init | bool)
+
+    - name: Create the repository
+      ansible.builtin.command:
+        argv: [restic, init]
+      environment: "{{ {'RESTIC_REPOSITORY': restic_repository, 'RESTIC_PASSWORD': restic_password} | combine(restic_env) }}"
+      no_log: true
+      when: restic_repo_check.rc == 10
+      changed_when: true
+
+    - name: Take a first backup and test a restore
+      ansible.builtin.shell: |
+        set -e
+        /usr/local/sbin/restic-backup
+        set -a
+        . /etc/restic.env
+        set +a
+        dir=$(mktemp -d)
+        restic ls -l latest > "$dir/list"
+        file=$(awk '$1 ~ /^-/ {print $NF; exit}' "$dir/list")
+        [ -n "$file" ]
+        restic restore latest --target "$dir" --include "$file" --quiet
+        cmp "$file" "$dir$file"
+        rm -rf "$dir"
+      args:
+        executable: /bin/sh
+      changed_when: true
+      when: restic_repo_check.rc == 10 or restic_env_written is changed or restic_script is changed
+
+    - name: Install the timer and its service
+      ansible.builtin.template:
+        src: "restic-backup.{{ item }}.j2"
+        dest: "/etc/systemd/system/restic-backup.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [service, timer]
+      register: restic_units
+
+    - name: Run the backup on schedule
+      ansible.builtin.systemd_service:
+        name: restic-backup.timer
+        enabled: true
+        state: "{{ 'restarted' if restic_units is changed else 'started' }}"
+        daemon_reload: "{{ restic_units is changed }}"

@@ -1,0 +1,38 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  vars:
+    restic_repository: /var/lib/test-repo
+    restic_password: correct-horse-battery
+    restic_env: {RESTIC_COMPRESSION: max}
+    restic_paths: [/etc, /srv/data, /srv/missing]
+    restic_exclude: ["/srv/data/skip"]
+    restic_calendar: "*-*-* 04:15:00"
+    restic_alert_command: "cat > /var/log/test-alert"
+    restic_success_command: "touch /var/log/test-success"
+  tasks:
+    - name: Update the package lists
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Make the data directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/srv/data, /srv/data/skip]
+
+    - name: Write the data
+      ansible.builtin.copy:
+        dest: "/srv/data/{{ item.name }}"
+        content: "{{ item.content }}\n"
+        mode: "0644"
+      loop:
+        - {name: keep.txt, content: keep me}
+        - {name: skip/leave.txt, content: leave me}
+
+    - name: Set up restic
+      ansible.builtin.include_role:
+        name: lwojcik.restic

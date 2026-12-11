@@ -1,0 +1,145 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars:
+    repo_env:
+      RESTIC_REPOSITORY: /var/lib/test-repo
+      RESTIC_PASSWORD: correct-horse-battery
+  tasks:
+    - name: Read the settings file and the timer
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - stat -c '%a %U' /etc/restic.env
+        - cat /etc/restic.env
+        - systemctl show restic-backup.timer --property=ActiveState,UnitFileState,TimersCalendar
+        - systemctl is-enabled restic-backup.timer
+      register: setup
+      changed_when: false
+
+    - name: List what the first backup took
+      ansible.builtin.command: restic ls latest
+      environment: "{{ repo_env }}"
+      register: listing
+      changed_when: false
+
+    - name: Assert that the settings are private and the right files were backed up
+      ansible.builtin.assert:
+        that:
+          - setup.results[0].stdout == '600 root'
+          - "\"RESTIC_REPOSITORY='/var/lib/test-repo'\" in setup.results[1].stdout"
+          - "\"RESTIC_COMPRESSION='max'\" in setup.results[1].stdout"
+          - "'ActiveState=active' in setup.results[2].stdout"
+          - "'04:15:00' in setup.results[2].stdout"
+          - setup.results[3].stdout == 'enabled'
+          - "'/srv/data/keep.txt' in listing.stdout"
+          - "'/etc/' in listing.stdout"
+          - "'leave.txt' not in listing.stdout"
+          - "'/srv/missing' not in listing.stdout"
+
+    - name: Run the backup as the timer does
+      ansible.builtin.systemd_service:
+        name: restic-backup.service
+        state: started
+
+    - name: Read what it left
+      ansible.builtin.stat:
+        path: /var/log/test-success
+      register: success
+
+    - name: Read the journal
+      ansible.builtin.command: journalctl -t restic-backup -o cat --no-pager
+      register: journal
+      changed_when: false
+
+    - name: Assert that it succeeded
+      ansible.builtin.assert:
+        that:
+          - success.stat.exists
+          - "'backup ok' in journal.stdout"
+
+    - name: Break the repository
+      ansible.builtin.command: mv /var/lib/test-repo/config /var/lib/test-repo/config.moved
+      changed_when: true
+
+    - name: Run the backup again
+      ansible.builtin.systemd_service:
+        name: restic-backup.service
+        state: started
+      register: failed_run
+      ignore_errors: true
+
+    - name: Read the alert and the journal
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - cat /var/log/test-alert
+        - journalctl -t restic-backup -o cat --no-pager -p err
+      register: alert
+      changed_when: false
+
+    - name: Mend the repository
+      ansible.builtin.command: mv /var/lib/test-repo/config.moved /var/lib/test-repo/config
+      changed_when: true
+
+    - name: Assert that the failure was alerted and logged
+      ansible.builtin.assert:
+        that:
+          - failed_run is failed
+          - alert.results[0].stdout | length > 0
+          - alert.results[1].stdout | length > 0
+
+    - name: Take a few more snapshots
+      ansible.builtin.command: restic backup --tag scheduled /etc/hostname
+      environment: "{{ repo_env }}"
+      loop: [1, 2]
+      changed_when: true
+
+    - name: Find today's weekday
+      ansible.builtin.command: date +%u
+      register: weekday
+      changed_when: false
+
+    - name: Turn on retention and drop the exclusions
+      ansible.builtin.include_role:
+        name: lwojcik.restic
+      vars:
+        restic_repository: /var/lib/test-repo
+        restic_password: correct-horse-battery
+        restic_paths: [/etc/hostname]
+        restic_prune: true
+        restic_prune_weekday: "{{ weekday.stdout | int }}"
+        restic_keep_daily: 1
+        restic_keep_weekly: 0
+        restic_keep_monthly: 0
+        restic_alert_command: ""
+        restic_success_command: ""
+
+    - name: Run the backup with retention
+      ansible.builtin.systemd_service:
+        name: restic-backup.service
+        state: started
+
+    - name: Count the snapshots and look for the exclusion file
+      ansible.builtin.command: "{{ item }}"
+      environment: "{{ repo_env }}"
+      loop:
+        - restic snapshots --json --path /etc/hostname
+        - ls /etc/restic.exclude
+      register: after
+      failed_when: false
+      changed_when: false
+
+    # restic keeps snapshots per set of paths, so only those of the new path are counted.
+    - name: Assert that old snapshots went and the exclusion file is gone
+      ansible.builtin.assert:
+        that:
+          - (after.results[0].stdout | from_json | length) == 1
+          - after.results[1].rc != 0
+
+    - name: Turn the role off
+      ansible.builtin.include_role:
+        name: lwojcik.restic
+      vars:
+        restic_enabled: false
+        restic_repository: ""
+        restic_password: ""

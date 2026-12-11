@@ -1,0 +1,42 @@
+---
+# false makes the role do nothing.
+restic_enabled: true
+
+# Where the backups go: any address restic takes, such as s3:https://host/bucket/path, b2:bucket:path,
+# sftp:user@host:/path or a directory. Required.
+# restic_repository:
+# The password that encrypts the repository. Without it the backups cannot be read. Required.
+# restic_password:
+# More settings restic reads from the environment, such as the keys of an S3 bucket:
+#   {AWS_ACCESS_KEY_ID: "...", AWS_SECRET_ACCESS_KEY: "..."}
+restic_env: {}
+
+# What is backed up. Paths that do not exist are skipped.
+restic_paths: [/etc, /home, /root, /srv, /var/backups]
+# Patterns of what is left out of those paths, in restic's exclude syntax.
+restic_exclude: []
+# Stay on the file system of each path, so mounts below it are left out.
+restic_one_file_system: true
+# The tag of the snapshots the timer takes. Retention only applies to snapshots with it.
+restic_tag: scheduled
+
+# When the backup runs (systemd OnCalendar), and how long it may be delayed at random.
+restic_calendar: "*-*-* 03:30:00"
+restic_random_delay: 30m
+
+# Delete old snapshots as set below. Off by default: a bucket with a lock refuses deletes until the
+# lock expires. Old snapshots are forgotten after every backup, but their data is only deleted on
+# the weekday below (1 = Monday ... 7 = Sunday).
+restic_prune: false
+restic_prune_weekday: 7
+restic_keep_daily: 7
+restic_keep_weekly: 4
+restic_keep_monthly: 6
+
+# Create the repository when there is none, then take a first backup and restore one file as a test.
+restic_init: true
+
+# Shell commands for the end of a backup. The alert command gets the failure details on its input.
+# Both are optional; a result is always written to the journal under "restic-backup".
+restic_alert_command: ""
+restic_success_command: ""

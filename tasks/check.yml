@@ -1,0 +1,32 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - restic_repository is string
+      - restic_repository | length > 0
+      - restic_repository is not search("[\\s']")
+      - restic_password is string
+      - restic_password | length >= 12
+      - restic_password is not search("[\\n']")
+      - restic_env is mapping
+      - restic_env.keys() | reject('match', '^[A-Z][A-Z0-9_]*$') | list | length == 0
+      - restic_env.values() | map('string') | select('search', "['\\n]") | list | length == 0
+      - restic_paths | length > 0
+      - restic_paths | reject('match', '^/[^\\s\'"\\\;&|$`<>*?]*$') | list | length == 0
+      - restic_exclude | select('search', '\\n') | list | length == 0
+      - restic_tag is match('^[A-Za-z0-9_.-]+$')
+      - restic_calendar is not search('[\\n]')
+      - restic_random_delay is match('^[0-9]+(s|m|min|h)?$')
+      - restic_prune_weekday in [1, 2, 3, 4, 5, 6, 7]
+      - restic_keep_daily | int >= 0
+      - restic_keep_weekly | int >= 0
+      - restic_keep_monthly | int >= 0
+    fail_msg: >-
+      restic_repository holds no spaces or single quotes; restic_password has at least 12 characters
+      and no single quote or line break; the names in restic_env are capital letters, digits and "_",
+      and their values hold no single quote or line break; restic_paths are absolute and plain
+      (no spaces, quotes or shell characters); restic_tag holds letters, digits, "_", "." and "-";
+      restic_random_delay looks like 30m; restic_prune_weekday is 1 to 7; the keep counts are
+      numbers.
+    quiet: true
+  no_log: true

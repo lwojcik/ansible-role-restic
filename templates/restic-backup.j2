@@ -1,0 +1,29 @@
+#!/bin/sh
+# Managed by Ansible. Scheduled restic backup.
+set -a
+. /etc/restic.env
+set +a
+paths=
+for p in {{ restic_paths | join(' ') }}; do [ -e "$p" ] && paths="$paths $p"; done
+# shellcheck disable=SC2086
+out=$(restic backup{% if restic_one_file_system | bool %} --one-file-system{% endif %} --exclude-caches{% if restic_exclude | length > 0 %} --exclude-file /etc/restic.exclude{% endif %} --tag {{ restic_tag }} $paths 2>&1)
+rc=$?
+if [ "$rc" -eq 0 ]; then
+    logger -t restic-backup -p authpriv.info "backup ok"
+{% if restic_prune | bool %}
+    # forget is cheap and runs every day; --prune rewrites packs in the repository, so it runs once a week.
+    prune=
+    [ "$(date +%u)" = "{{ restic_prune_weekday }}" ] && prune=--prune
+    # shellcheck disable=SC2086
+    restic forget $prune --keep-daily {{ restic_keep_daily }} --keep-weekly {{ restic_keep_weekly }} --keep-monthly {{ restic_keep_monthly }} --tag {{ restic_tag }} 2>&1 | logger -t restic-backup
+{% endif %}
+{% if restic_success_command | length > 0 %}
+    {{ restic_success_command }}
+{% endif %}
+    exit 0
+fi
+printf '%s\n' "$out" | logger -t restic-backup -p authpriv.err
+{% if restic_alert_command | length > 0 %}
+printf '%s\n' "$out" | { {{ restic_alert_command }}; }
+{% endif %}
+exit "$rc"

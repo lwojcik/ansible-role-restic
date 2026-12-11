@@ -1,0 +1,80 @@
+---
+argument_specs:
+  main:
+    short_description: Back up to a restic repository on a daily timer.
+    options:
+      restic_enabled:
+        type: bool
+        description: false makes the role do nothing.
+        default: true
+      restic_repository:
+        type: str
+        description: Where the backups go, in any form restic takes, such as s3:https://host/bucket/path.
+        required: true
+      restic_password:
+        type: str
+        description: The password that encrypts the repository, at least 12 characters.
+        required: true
+      restic_env:
+        type: dict
+        description: More environment settings for restic, such as the keys of an S3 bucket.
+        default: {}
+      restic_paths:
+        type: list
+        elements: str
+        description: Paths to back up. Paths that do not exist are skipped.
+        default: [/etc, /home, /root, /srv, /var/backups]
+      restic_exclude:
+        type: list
+        elements: str
+        description: Patterns of what is left out of those paths.
+        default: []
+      restic_one_file_system:
+        type: bool
+        description: Stay on the file system of each path.
+        default: true
+      restic_tag:
+        type: str
+        description: The tag of the snapshots the timer takes. Retention only applies to them.
+        default: scheduled
+      restic_calendar:
+        type: str
+        description: systemd OnCalendar value for the backup.
+        default: "*-*-* 03:30:00"
+      restic_random_delay:
+        type: str
+        description: How long the backup may be delayed at random.
+        default: 30m
+      restic_prune:
+        type: bool
+        description: Delete old snapshots as the keep settings say.
+        default: false
+      restic_prune_weekday:
+        type: int
+        description: Weekday of the prune that frees space (1 = Monday ... 7 = Sunday).
+        default: 7
+        choices: [1, 2, 3, 4, 5, 6, 7]
+      restic_keep_daily:
+        type: int
+        description: Daily snapshots to keep.
+        default: 7
+      restic_keep_weekly:
+        type: int
+        description: Weekly snapshots to keep.
+        default: 4
+      restic_keep_monthly:
+        type: int
+        description: Monthly snapshots to keep.
+        default: 6
+      restic_init:
+        type: bool
+        description: Create the repository when there is none, and take a first backup with a restore test.
+        default: true
+      restic_alert_command:
+        type: str
+        description: Shell command that gets the failure details on its input. Empty only writes to the journal.
+        default: ""
+      restic_success_command:
+        type: str
+        description: Shell command that runs after a successful backup.
+        default: ""

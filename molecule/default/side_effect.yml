@@ -1,0 +1,161 @@
+---
+# Settings the role must refuse. tests/molecule.sh runs this outside the JUnit report, which would
+# list the role's refusals as failed tests.
+- name: Refuse settings that cannot work
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Try a password that is too short
+      block:
+        - name: Use a password that is too short
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r1"
+            restic_password: "short"
+      rescue:
+        - name: Note that a password that is too short was refused
+          ansible.builtin.set_fact:
+            refused_1: true
+
+    - name: Try a repository with a space
+      block:
+        - name: Use a repository with a space
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r 2"
+            restic_password: "correct-horse-battery"
+      rescue:
+        - name: Note that a repository with a space was refused
+          ansible.builtin.set_fact:
+            refused_2: true
+
+    - name: Try a password with a single quote
+      block:
+        - name: Use a password with a single quote
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r3"
+            restic_password: "correct-horse'battery"
+      rescue:
+        - name: Note that a password with a single quote was refused
+          ansible.builtin.set_fact:
+            refused_3: true
+
+    - name: Try a lower case name in restic_env
+      block:
+        - name: Use a lower case name in restic_env
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r4"
+            restic_password: "correct-horse-battery"
+            restic_env: {"aws_key": "x"}
+      rescue:
+        - name: Note that a lower case name in restic_env was refused
+          ansible.builtin.set_fact:
+            refused_4: true
+
+    - name: Try a relative path
+      block:
+        - name: Use a relative path
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r5"
+            restic_password: "correct-horse-battery"
+            restic_paths: ["etc"]
+      rescue:
+        - name: Note that a relative path was refused
+          ansible.builtin.set_fact:
+            refused_5: true
+
+    - name: Try a path with a shell character
+      block:
+        - name: Use a path with a shell character
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r6"
+            restic_password: "correct-horse-battery"
+            restic_paths: ["/etc;reboot"]
+      rescue:
+        - name: Note that a path with a shell character was refused
+          ansible.builtin.set_fact:
+            refused_6: true
+
+    - name: Try a weekday of 8
+      block:
+        - name: Use a weekday of 8
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r7"
+            restic_password: "correct-horse-battery"
+            restic_prune_weekday: 8
+      rescue:
+        - name: Note that a weekday of 8 was refused
+          ansible.builtin.set_fact:
+            refused_7: true
+
+    - name: Try a random delay without a number
+      block:
+        - name: Use a random delay without a number
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/r8"
+            restic_password: "correct-horse-battery"
+            restic_random_delay: "soon"
+      rescue:
+        - name: Note that a random delay without a number was refused
+          ansible.builtin.set_fact:
+            refused_8: true
+
+    - name: Try the wrong password for an existing repository
+      block:
+        - name: Use the wrong password for an existing repository
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/test-repo"
+            restic_password: "another-password-12"
+            restic_paths: ["/etc"]
+      rescue:
+        - name: Note that the wrong password for an existing repository was refused
+          ansible.builtin.set_fact:
+            refused_9: true
+            refused_9_msg: "{{ ansible_failed_result.msg }}"
+
+    - name: Try a missing repository without restic_init
+      block:
+        - name: Use a missing repository without restic_init
+          ansible.builtin.include_role:
+            name: lwojcik.restic
+          vars:
+            restic_repository: "/var/lib/no-such-repo"
+            restic_password: "correct-horse-battery"
+            restic_init: false
+      rescue:
+        - name: Note that a missing repository without restic_init was refused
+          ansible.builtin.set_fact:
+            refused_10: true
+            refused_10_msg: "{{ ansible_failed_result.msg }}"
+
+    - name: Assert that all ten were refused, the last two for the right reason
+      ansible.builtin.assert:
+        that:
+          - refused_1 | default(false)
+          - refused_2 | default(false)
+          - refused_3 | default(false)
+          - refused_4 | default(false)
+          - refused_5 | default(false)
+          - refused_6 | default(false)
+          - refused_7 | default(false)
+          - refused_8 | default(false)
+          - refused_9 | default(false)
+          - refused_10 | default(false)
+          - "'password does not match' in refused_9_msg"
+          - "'no repository yet' in refused_10_msg"

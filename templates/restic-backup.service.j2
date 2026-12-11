@@ -1,0 +1,7 @@
+# Managed by Ansible
+[Unit]
+Description=Back up with restic
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restic-backup
+Nice=10
