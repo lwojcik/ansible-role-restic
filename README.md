@@ -1,5 +1,7 @@
 # lwojcik.restic
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/V1dwBRtheV4cbV1fcyMadH/6sSQRBoqmDgXkG4EtHrwDx/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/V1dwBRtheV4cbV1fcyMadH/6sSQRBoqmDgXkG4EtHrwDx/tree/main)
+
 Backs up a Debian server to any [restic](https://restic.net) repository on a daily systemd timer, with retention and failure alerts. It works with S3 (AWS, Cloudflare R2, MinIO), Backblaze B2, SFTP, a local directory, and anything else restic supports.
 
 Supported and tested: Debian 13 (trixie), ansible-core 2.21 or newer.
