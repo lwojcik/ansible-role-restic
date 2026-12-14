@@ -1,0 +1,9 @@
+# Managed by Ansible
+[Unit]
+Description=Check the restic repository
+# When both are due at once, such as after downtime, the backup goes first.
+After=restic-backup.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restic-check
+Nice=10

@@ -88,6 +88,61 @@
           - alert.results[0].stdout | length > 0
           - alert.results[1].stdout | length > 0
 
+    - name: Run the check as the timer does
+      ansible.builtin.systemd_service:
+        name: restic-check.service
+        state: started
+
+    - name: Read the check's timer and what it left
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - systemctl is-enabled restic-check.timer
+        - ls /var/log/test-check-success
+        - journalctl -t restic-check -o cat --no-pager
+      register: checked
+      changed_when: false
+
+    - name: Assert that the check succeeded
+      ansible.builtin.assert:
+        that:
+          - checked.results[0].stdout == 'enabled'
+          - "'check ok' in checked.results[2].stdout"
+
+    # A pack file that no longer holds what its name says, which only reading the data can find.
+    - name: Damage the repository
+      ansible.builtin.shell: |
+        set -o pipefail
+        pack=$(find /var/lib/test-repo/data -type f -print -quit)
+        cp -p "$pack" /var/tmp/pack.saved
+        echo "$pack" >/var/tmp/pack.path
+        chmod u+w "$pack"
+        printf 'damaged' | dd of="$pack" conv=notrunc status=none
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Run the check on the damaged repository
+      ansible.builtin.systemd_service:
+        name: restic-check.service
+        state: started
+      register: damaged_run
+      ignore_errors: true
+
+    - name: Read the check's alert
+      ansible.builtin.command: cat /var/log/test-check-alert
+      register: check_alert
+      changed_when: false
+
+    - name: Mend the pack file
+      ansible.builtin.shell: cp -pf /var/tmp/pack.saved "$(cat /var/tmp/pack.path)"
+      changed_when: true
+
+    - name: Assert that the damage was found and alerted
+      ansible.builtin.assert:
+        that:
+          - damaged_run is failed
+          - check_alert.stdout | length > 0
+
     - name: Take a few more snapshots
       ansible.builtin.command: restic backup --tag scheduled /etc/hostname
       environment: "{{ repo_env }}"
@@ -135,6 +190,17 @@
         that:
           - (after.results[0].stdout | from_json | length) == 1
           - after.results[1].rc != 0
+
+    # The retention run above did not ask for a check.
+    - name: Look for the check's files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/systemd/system/restic-check.timer, /usr/local/sbin/restic-check]
+      register: removed
+
+    - name: Assert that the check is gone
+      ansible.builtin.assert:
+        that: removed.results | map(attribute='stat.exists') | list == [false, false]
 
     - name: Turn the role off
       ansible.builtin.include_role:
