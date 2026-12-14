@@ -21,12 +21,14 @@
       - restic_keep_daily | int >= 0
       - restic_keep_weekly | int >= 0
       - restic_keep_monthly | int >= 0
+      - restic_check_calendar is not search('[\\n]')
+      - restic_check_read_data_subset is match('^([0-9]+(\\.[0-9]+)?%|[0-9]+/[0-9]+|[0-9]+[KMGT])?$')
     fail_msg: >-
       restic_repository holds no spaces or single quotes; restic_password has at least 12 characters
       and no single quote or line break; the names in restic_env are capital letters, digits and "_",
       and their values hold no single quote or line break; restic_paths are absolute and plain
       (no spaces, quotes or shell characters); restic_tag holds letters, digits, "_", "." and "-";
       restic_random_delay looks like 30m; restic_prune_weekday is 1 to 7; the keep counts are
-      numbers.
+      numbers; restic_check_read_data_subset is empty or looks like 5%, 1/10 or 2G.
     quiet: true
   no_log: true

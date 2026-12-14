@@ -62,6 +62,11 @@ On the first run the role creates the repository, takes a backup and restores on
 | `restic_init`            | `true`                                    | Creates the repository when there is none, then takes a first backup and restores one file. With `false` a missing repository is an error.  |
 | `restic_alert_command`   | `""`                                      | Shell command that gets the failure details on its input, such as `mail -s "Backup failed" me@example.com`. Empty only writes to the journal. |
 | `restic_success_command` | `""`                                      | Shell command that runs after a successful backup.                                                                                          |
+| `restic_check_enabled` | `false` | Runs `restic check` on a timer of its own, `restic-check.timer`, to find damage before a restore is needed. The result goes to the journal under `restic-check`. |
+| `restic_check_calendar` | `*-*-01 05:00:00` | When the check runs. Keep it away from the backup: a backup that starts while the check holds the repository fails. |
+| `restic_check_read_data_subset` | `5%` | How much of the stored data each check downloads and verifies, such as `1/10` or `2G`. `""` checks only the structure. |
+| `restic_check_alert_command` | `""` | Shell command that gets a failed check's details on its input. |
+| `restic_check_success_command` | `""` | Shell command that runs after a successful check. |
 
 ## How it works
 

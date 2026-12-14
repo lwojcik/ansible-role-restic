@@ -130,3 +130,6 @@
         enabled: true
         state: "{{ 'restarted' if restic_units is changed else 'started' }}"
         daemon_reload: "{{ restic_units is changed }}"
+
+    - name: Set up the repository check
+      ansible.builtin.include_tasks: repository_check.yml

@@ -1,0 +1,8 @@
+# Managed by Ansible
+[Unit]
+Description=Scheduled check of the restic repository
+[Timer]
+OnCalendar={{ restic_check_calendar }}
+Persistent=true
+[Install]
+WantedBy=timers.target

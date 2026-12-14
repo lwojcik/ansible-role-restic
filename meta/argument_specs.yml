@@ -78,3 +78,23 @@ argument_specs:
         type: str
         description: Shell command that runs after a successful backup.
         default: ""
+      restic_check_enabled:
+        type: bool
+        description: Check the repository on a timer of its own.
+        default: false
+      restic_check_calendar:
+        type: str
+        description: systemd OnCalendar value for the check.
+        default: "*-*-01 05:00:00"
+      restic_check_read_data_subset:
+        type: str
+        description: How much of the stored data each check verifies. Empty checks only the structure.
+        default: "5%"
+      restic_check_alert_command:
+        type: str
+        description: Shell command that gets a failed check's details on its input.
+        default: ""
+      restic_check_success_command:
+        type: str
+        description: Shell command that runs after a successful check.
+        default: ""

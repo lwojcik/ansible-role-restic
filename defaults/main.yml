@@ -40,3 +40,15 @@ restic_init: true
 # Both are optional; a result is always written to the journal under "restic-backup".
 restic_alert_command: ""
 restic_success_command: ""
+
+# Check the repository on a timer of its own, to find damage before a restore is needed.
+restic_check_enabled: false
+# When the check runs (systemd OnCalendar). Keep it away from the backup: a backup that starts
+# while the check holds the repository fails.
+restic_check_calendar: "*-*-01 05:00:00"
+# How much of the stored data each check downloads and verifies, such as "5%", "1/10" or "2G".
+# Empty checks only the repository's structure, which finds missing files but not damaged ones.
+restic_check_read_data_subset: "5%"
+# Shell commands for the end of a check, like the two above.
+restic_check_alert_command: ""
+restic_check_success_command: ""
