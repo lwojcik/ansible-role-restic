@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+### Features
+
+- Check the repository on a schedule (#5)
+
 ## 0.1.0
 
 ### Features
