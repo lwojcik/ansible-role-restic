@@ -17,7 +17,6 @@
       - restic_tag is match('^[A-Za-z0-9_.-]+$')
       - restic_calendar is not search('[\\n]')
       - restic_random_delay is match('^[0-9]+(s|m|min|h)?$')
-      - restic_prune_weekday in [1, 2, 3, 4, 5, 6, 7]
       - restic_keep_daily | int >= 0
       - restic_keep_weekly | int >= 0
       - restic_keep_monthly | int >= 0
@@ -28,7 +27,7 @@
       and no single quote or line break; the names in restic_env are capital letters, digits and "_",
       and their values hold no single quote or line break; restic_paths are absolute and plain
       (no spaces, quotes or shell characters); restic_tag holds letters, digits, "_", "." and "-";
-      restic_random_delay looks like 30m; restic_prune_weekday is 1 to 7; the keep counts are
-      numbers; restic_check_read_data_subset is empty or looks like 5%, 1/10 or 2G.
+      restic_random_delay looks like 30m; the keep counts are numbers;
+      restic_check_read_data_subset is empty or looks like 5%, 1/10 or 2G.
     quiet: true
   no_log: true
