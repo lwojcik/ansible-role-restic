@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Refactoring
+
+- Leave the check of the prune weekday to the argument specs (#6)
+
 ## 0.2.0
 
 ### Features

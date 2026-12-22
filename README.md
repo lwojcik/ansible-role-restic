@@ -13,7 +13,7 @@ In `requirements.yml`:
 ```yaml
 roles:
   - name: lwojcik.restic
-    version: v0.2.0
+    version: v0.2.1
 ```
 
 Then `ansible-galaxy install -r requirements.yml`.
